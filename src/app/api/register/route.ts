@@ -231,8 +231,13 @@ export async function POST(req: Request) {
     return Response.json(result);
   } catch (e) {
     if (e instanceof Invalid) return fail(e.message);
-    const code = (e as { cause?: { code: string } }).cause?.code;
-    console.error("Register error", code || (e as Error).name);
+    const err = e as {
+      code?: string;
+      cause?: { code?: string };
+      message?: string;
+    };
+    const code = err.cause?.code || err.code;
+    console.error("Register error", code || (e as Error).name, err.message);
     return fail(
       code === "23505"
         ? "Already registered. Try signing in."
