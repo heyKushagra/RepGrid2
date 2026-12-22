@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Trash2, X, PenLine, Plus } from "lucide-react";
-import { add, date, days, status, money, modes } from "./model";
+import { add, date, days, status, money, modes, defaultDaysForMonths, planTenuresOf } from "./model";
 import { type Props, PaymentRows } from "./views";
 import type { Fields } from "./page";
 export default function Panel({
@@ -34,7 +34,22 @@ export default function Panel({
     remove = title === "Delete member",
     clear = title === "Clear sample data";
   const [pid, setPid] = useState(m?.plan || plans[0]?.id || ""),
-    chosen = plans.find((x) => x.id === pid);
+    chosen = plans.find((x) => x.id === pid),
+    chosenTenures = chosen ? planTenuresOf(chosen) : [];
+  const [tenureMonths, setTenureMonths] = useState(
+    chosenTenures[0]?.months || 1,
+  );
+  const [tenures, setTenures] = useState<
+    { months: number; duration_days: number; price: string }[]
+  >(() =>
+    p
+      ? planTenuresOf(p).map((t) => ({
+          months: t.months,
+          duration_days: t.duration_days,
+          price: String(t.price),
+        }))
+      : [{ months: 1, duration_days: 30, price: "" }],
+  );
   const [start, setStart] = useState(
       renew && m ? (m.end_date > now ? m.end_date : now) : m?.start_date || now,
     ),
@@ -167,8 +182,21 @@ export default function Panel({
               const fields = Object.fromEntries(
                 new FormData(e.currentTarget),
               ) as Fields;
+              const extra: Fields = plan
+                ? {
+                    price: String(tenures[0]?.price || ""),
+                    duration_days: String(tenures[0]?.duration_days || 30),
+                    tenures: JSON.stringify(
+                      tenures.map((t) => ({
+                        months: t.months,
+                        duration_days: t.duration_days,
+                        price: Number(t.price),
+                      })),
+                    ),
+                  }
+                : {};
               save(
-                { id, ...fields, action, previous: m?.end_date || "" },
+                { id, ...fields, ...extra, action, previous: m?.end_date || "" },
                 remove
                   ? "Member deleted"
                   : clear
@@ -205,33 +233,156 @@ export default function Panel({
                       name="name"
                       required
                       defaultValue={p?.name}
-                      placeholder="Monthly"
+                      placeholder="e.g. Plan A"
                     />
                   </label>
-                  <label>
-                    Price (₹)
-                    <input
-                      name="price"
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.01"
-                      defaultValue={p?.price}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Duration in days
-                    <input
-                      name="duration_days"
-                      type="number"
-                      min="1"
-                      max="36500"
-                      inputMode="numeric"
-                      defaultValue={p?.duration_days || 30}
-                      required
-                    />
-                  </label>
+                  <div className="stack">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium">
+                        Tenure &amp; pricing
+                      </span>
+                      <span className="muted text-xs">
+                        Add 1, 3, 6+ month prices
+                      </span>
+                    </div>
+                    <div className="tenureList">
+                      {tenures.map((t, idx) => (
+                        <div className="tenureRow" key={idx}>
+                          <label>
+                            Months
+                            <input
+                              type="number"
+                              min={1}
+                              max={120}
+                              inputMode="numeric"
+                              value={t.months}
+                              onChange={(e) => {
+                                const m = Math.max(
+                                  1,
+                                  Math.min(120, Number(e.target.value) || 1),
+                                );
+                                setTenures((prev) =>
+                                  prev.map((row, j) =>
+                                    j === idx
+                                      ? {
+                                          ...row,
+                                          months: m,
+                                          duration_days:
+                                            defaultDaysForMonths(m),
+                                        }
+                                      : row,
+                                  ),
+                                );
+                              }}
+                              required
+                            />
+                          </label>
+                          <label>
+                            Days
+                            <input
+                              type="number"
+                              min={1}
+                              max={36500}
+                              inputMode="numeric"
+                              value={t.duration_days}
+                              onChange={(e) => {
+                                const d = Math.max(
+                                  1,
+                                  Math.min(36500, Number(e.target.value) || 1),
+                                );
+                                setTenures((prev) =>
+                                  prev.map((row, j) =>
+                                    j === idx
+                                      ? { ...row, duration_days: d }
+                                      : row,
+                                  ),
+                                );
+                              }}
+                              required
+                            />
+                          </label>
+                          <label>
+                            Price (₹)
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="0.01"
+                              placeholder="800"
+                              value={t.price}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setTenures((prev) =>
+                                  prev.map((row, j) =>
+                                    j === idx ? { ...row, price: val } : row,
+                                  ),
+                                );
+                              }}
+                              required
+                            />
+                          </label>
+                          {tenures.length > 1 && (
+                            <button
+                              type="button"
+                              className="outline tenureRemove"
+                              aria-label="Remove tenure"
+                              onClick={() =>
+                                setTenures((prev) =>
+                                  prev.filter((_, j) => j !== idx),
+                                )
+                              }
+                            >
+                              <X size={15} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="tenureAddRow">
+                      {[1, 3, 6, 12]
+                        .filter((m) => !tenures.some((t) => t.months === m))
+                        .map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            className="tenureChip"
+                            onClick={() =>
+                              setTenures((prev) => [
+                                ...prev,
+                                {
+                                  months: m,
+                                  duration_days: defaultDaysForMonths(m),
+                                  price: "",
+                                },
+                              ])
+                            }
+                          >
+                            <Plus size={13} />
+                            {m} {m === 1 ? "month" : "months"}
+                          </button>
+                        ))}
+                      <button
+                        type="button"
+                        className="tenureChip"
+                        onClick={() => {
+                          const used = new Set(tenures.map((t) => t.months));
+                          let next = 1;
+                          while (used.has(next) && next < 120) next++;
+                          setTenures((prev) => [
+                            ...prev,
+                            {
+                              months: next,
+                              duration_days: defaultDaysForMonths(next),
+                              price: "",
+                            },
+                          ]);
+                        }}
+                      >
+                        <Plus size={13} />
+                        Custom
+                      </button>
+                    </div>
+                  </div>
                 </>
               )}
               {member && (
@@ -271,9 +422,12 @@ export default function Panel({
                       required
                       onChange={(e) => {
                         const p = plans.find((x) => x.id === e.target.value)!;
+                        const tiers = planTenuresOf(p);
+                        const first = tiers[0];
                         setPid(p.id);
-                        setEnd(add(start, p.duration_days));
-                        setAmount(String(p.price));
+                        setTenureMonths(first.months);
+                        setEnd(add(start, first.duration_days));
+                        setAmount(String(first.price));
                       }}
                     >
                       {plans.map((x) => (
@@ -283,6 +437,30 @@ export default function Panel({
                       ))}
                     </select>
                   </label>
+                  {chosenTenures.length > 1 && (
+                    <label>
+                      Tenure
+                      <select
+                        value={tenureMonths}
+                        onChange={(e) => {
+                          const m = Number(e.target.value);
+                          const t =
+                            chosenTenures.find((x) => x.months === m) ||
+                            chosenTenures[0];
+                          setTenureMonths(t.months);
+                          setEnd(add(start, t.duration_days));
+                          setAmount(String(t.price));
+                        }}
+                      >
+                        {chosenTenures.map((t) => (
+                          <option key={t.months} value={t.months}>
+                            {t.months} {t.months === 1 ? "month" : "months"} ·{" "}
+                            {money(t.price)} · {t.duration_days} days
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <div className="pair">
                     <label>
                       Start date

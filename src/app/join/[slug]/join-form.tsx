@@ -15,6 +15,7 @@ import {
   money,
   monthsForDays,
   today,
+  type PlanTenure,
 } from "@/app/model";
 
 type PublicPlan = {
@@ -22,6 +23,7 @@ type PublicPlan = {
   name: string;
   price: number;
   duration_days: number;
+  tenures?: PlanTenure[];
 };
 
 type PublicForm = {
@@ -59,6 +61,10 @@ export default function JoinForm({
   plans: PublicPlan[];
 }) {
   const defaultPlan = plans[0];
+  const initialMonths = defaultPlan
+    ? defaultPlan.tenures?.[0]?.months ??
+      monthsForDays(defaultPlan.duration_days)
+    : 1;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -66,9 +72,7 @@ export default function JoinForm({
   const [gender, setGender] = useState("");
   const [address, setAddress] = useState("");
   const [planId, setPlanId] = useState(defaultPlan?.id || "");
-  const [months, setMonths] = useState(
-    defaultPlan ? monthsForDays(defaultPlan.duration_days) : 1,
-  );
+  const [months, setMonths] = useState(initialMonths);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -76,21 +80,35 @@ export default function JoinForm({
 
   const now = useMemo(() => today(), []);
   const selectedPlan = plans.find((p) => p.id === planId) || defaultPlan;
+  const planTenures = useMemo(
+    () =>
+      selectedPlan?.tenures && selectedPlan.tenures.length
+        ? selectedPlan.tenures
+        : [],
+    [selectedPlan],
+  );
+  const matchedTenure = planTenures.find((t) => t.months === months);
   const endPreview = selectedPlan
-    ? endDateForMonths(now, selectedPlan.duration_days, Math.max(1, months))
+    ? matchedTenure
+      ? new Date(Date.parse(now) + 86400000 * matchedTenure.duration_days)
+          .toISOString()
+          .slice(0, 10)
+      : endDateForMonths(now, selectedPlan.duration_days, Math.max(1, months))
     : "";
   const estimatedFee = selectedPlan
-    ? selectedPlan.duration_days > 0
-      ? Math.round(
-          (selectedPlan.price / monthsForDays(selectedPlan.duration_days)) *
-            Math.max(1, months),
-        )
-      : selectedPlan.price
+    ? matchedTenure
+      ? matchedTenure.price
+      : selectedPlan.duration_days > 0
+        ? Math.round(
+            (selectedPlan.price / monthsForDays(selectedPlan.duration_days)) *
+              Math.max(1, months),
+          )
+        : selectedPlan.price
     : 0;
 
   function pickPlan(p: PublicPlan) {
     setPlanId(p.id);
-    setMonths(monthsForDays(p.duration_days));
+    setMonths(p.tenures?.[0]?.months ?? monthsForDays(p.duration_days));
   }
 
   function resetForAnother() {
@@ -105,7 +123,10 @@ export default function JoinForm({
     setError("");
     if (defaultPlan) {
       setPlanId(defaultPlan.id);
-      setMonths(monthsForDays(defaultPlan.duration_days));
+      setMonths(
+        defaultPlan.tenures?.[0]?.months ??
+          monthsForDays(defaultPlan.duration_days),
+      );
     }
   }
 
@@ -351,6 +372,8 @@ export default function JoinForm({
                   <div className="joinPlans" role="radiogroup" aria-label="Plan">
                     {plans.map((p) => {
                       const active = selectedPlan?.id === p.id;
+                      const tiers =
+                        p.tenures && p.tenures.length > 1 ? p.tenures : null;
                       return (
                         <button
                           key={p.id}
@@ -367,9 +390,21 @@ export default function JoinForm({
                             </span>
                           </div>
                           <div className="joinPlanPrice num">
-                            {money(p.price)}
+                            {tiers
+                              ? `From ${money(tiers[0].price)}`
+                              : money(p.price)}
                           </div>
-                          <small>{p.duration_days} days cycle</small>
+                          {tiers ? (
+                            <div className="joinPlanTiers">
+                              {tiers.map((t) => (
+                                <span key={t.months} className="num">
+                                  {t.months}m · {money(t.price)}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <small>{p.duration_days} days cycle</small>
+                          )}
                         </button>
                       );
                     })}
@@ -377,18 +412,34 @@ export default function JoinForm({
 
                   <div className="joinMonthsRow">
                     <div className="flex flex-col gap-2">
-                      <span className="joinMiniLabel">Months *</span>
+                      <span className="joinMiniLabel">
+                        {planTenures.length > 1
+                          ? "Select tenure (months) *"
+                          : "Months *"}
+                      </span>
                       <div className="joinMonthPills">
-                        {quickMonths.map((m) => (
-                          <button
-                            key={m}
-                            type="button"
-                            className={`joinPill ${months === m ? "active" : ""}`}
-                            onClick={() => setMonths(m)}
-                          >
-                            {m} {m === 1 ? "mo" : "mos"}
-                          </button>
-                        ))}
+                        {planTenures.length > 0
+                          ? planTenures.map((t) => (
+                              <button
+                                key={t.months}
+                                type="button"
+                                className={`joinPill ${months === t.months ? "active" : ""}`}
+                                onClick={() => setMonths(t.months)}
+                              >
+                                {t.months} {t.months === 1 ? "mo" : "mos"} ·{" "}
+                                {money(t.price)}
+                              </button>
+                            ))
+                          : quickMonths.map((m) => (
+                              <button
+                                key={m}
+                                type="button"
+                                className={`joinPill ${months === m ? "active" : ""}`}
+                                onClick={() => setMonths(m)}
+                              >
+                                {m} {m === 1 ? "mo" : "mos"}
+                              </button>
+                            ))}
                       </div>
                     </div>
                     <label className="joinMonthsInput">
@@ -430,7 +481,9 @@ export default function JoinForm({
                         <strong className="num">{date(endPreview)}</strong>
                       </div>
                       <div>
-                        <span>Estimated fee</span>
+                        <span>
+                          {matchedTenure ? "Plan fee" : "Estimated fee"}
+                        </span>
                         <strong className="num">{money(estimatedFee)}</strong>
                       </div>
                     </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { db } from "@/db";
-import { gyms, plans, registrationForms } from "@/db/schema";
+import { gyms, plans, planTenures, registrationForms } from "@/db/schema";
 import { asc, eq, sql } from "drizzle-orm";
 import JoinForm from "./join-form";
 
@@ -37,6 +37,38 @@ async function loadPublicForm(rawSlug: string) {
     .from(plans)
     .where(eq(plans.gym_id, form.gym_id))
     .orderBy(asc(plans.duration_days));
+  const hasTenuresTable = Boolean(
+    (
+      await db.execute<{ t: string | null }>(
+        sql`select to_regclass('public.plan_tenures') as t`,
+      )
+    ).rows[0]?.t,
+  );
+  const tenureRows = hasTenuresTable
+    ? await db
+        .select({
+          plan_id: planTenures.plan_id,
+          months: planTenures.months,
+          duration_days: planTenures.duration_days,
+          price: planTenures.price,
+        })
+        .from(planTenures)
+        .where(eq(planTenures.gym_id, form.gym_id))
+        .orderBy(asc(planTenures.months))
+    : [];
+  const tenuresByPlan = new Map<
+    string,
+    { months: number; duration_days: number; price: number }[]
+  >();
+  for (const t of tenureRows) {
+    const list = tenuresByPlan.get(t.plan_id) || [];
+    list.push({
+      months: t.months,
+      duration_days: t.duration_days,
+      price: t.price,
+    });
+    tenuresByPlan.set(t.plan_id, list);
+  }
   return {
     status: "ok" as const,
     gym,
@@ -51,7 +83,10 @@ async function loadPublicForm(rawSlug: string) {
       require_email: form.require_email,
       require_dob: form.require_dob,
     },
-    plans: planList,
+    plans: planList.map((p) => ({
+      ...p,
+      tenures: tenuresByPlan.get(p.id),
+    })),
   };
 }
 

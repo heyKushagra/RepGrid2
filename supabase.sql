@@ -10,6 +10,14 @@ create table public.plans (
  gym_id uuid not null references public.gyms on delete cascade, id uuid not null default gen_random_uuid(), sample boolean not null default false,
  name text not null check(trim(name)<>''), price numeric(12,2) not null check(price>=0), duration_days int not null check(duration_days between 1 and 36500), primary key(gym_id,id)
 );
+create table public.plan_tenures (
+ gym_id uuid not null, plan_id uuid not null,
+ months int not null check(months between 1 and 120),
+ duration_days int not null check(duration_days between 1 and 36500),
+ price numeric(12,2) not null check(price>=0),
+ primary key(gym_id,plan_id,months),
+ foreign key(gym_id,plan_id) references public.plans(gym_id,id) on delete cascade
+);
 create table public.members (
  gym_id uuid not null references public.gyms on delete cascade, id uuid not null default gen_random_uuid(), sample boolean not null default false,
  name text not null check(trim(name)<>''), phone text not null check(phone ~ '^[0-9]{10}$'), email text, gender text, dob date, address text, emergency text, health text,
@@ -38,7 +46,7 @@ create table public.registration_forms (
 create index on public.payments(gym_id,member);
 create index on public.members(gym_id,end_date);
 do $$ declare t text; begin
- foreach t in array array['gyms','plans','members','payments','registration_forms'] loop
+ foreach t in array array['gyms','plans','plan_tenures','members','payments','registration_forms'] loop
  execute format('alter table public.%I enable row level security',t);
  execute format('revoke all on public.%I from public, anon, authenticated',t);
  execute format('grant select, insert, update, delete on public.%I to authenticated',t);

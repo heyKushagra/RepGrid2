@@ -575,17 +575,41 @@ export default function Views({
             hint="Add a plan with a price and number of days before adding members."
           />
         )}
-        {plans.map((p) => (
-          <div className="planrow" key={p.id}>
-            <h3>{p.name}</h3>
-            <span>{p.duration_days} days</span>
-            <b className="num">{money(p.price)}</b>
-            <button className="outline" onClick={() => open("Edit plan", p.id)}>
-              <PenLine size={15} />
-              Edit
-            </button>
-          </div>
-        ))}
+        {plans.map((p) => {
+          const tiers = p.tenures && p.tenures.length > 1 ? p.tenures : null;
+          return (
+            <div className="planrow" key={p.id}>
+              <div>
+                <h3>{p.name}</h3>
+                {tiers && (
+                  <div className="planTenuresList">
+                    {tiers.map((t) => (
+                      <span key={t.months} className="planTenureTag num">
+                        {t.months} {t.months === 1 ? "mo" : "mos"} ·{" "}
+                        {money(t.price)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <span>
+                {tiers
+                  ? `${tiers.map((t) => `${t.months}m`).join(" / ")} tenures`
+                  : `${p.duration_days} days`}
+              </span>
+              <b className="num">
+                {tiers ? `From ${money(tiers[0].price)}` : money(p.price)}
+              </b>
+              <button
+                className="outline"
+                onClick={() => open("Edit plan", p.id)}
+              >
+                <PenLine size={15} />
+                Edit
+              </button>
+            </div>
+          );
+        })}
       </section>
     );
   const loaded = plans.some((p) => p.sample);

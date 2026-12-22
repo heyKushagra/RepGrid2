@@ -1,7 +1,7 @@
 import { db } from "@/db";
-import { gyms, members, plans, registrationForms } from "@/db/schema";
-import { endDateForMonths, today } from "@/app/model";
-import { asc, eq, sql } from "drizzle-orm";
+import { gyms, members, plans, planTenures, registrationForms } from "@/db/schema";
+import { add, endDateForMonths, today } from "@/app/model";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 class Invalid extends Error {}
 function check(ok: unknown, message: string): asserts ok {
@@ -64,9 +64,48 @@ export async function GET(
       .from(plans)
       .where(eq(plans.gym_id, form.gym_id))
       .orderBy(asc(plans.duration_days));
+    const hasTenuresTable = Boolean(
+      (
+        await db.execute<{ t: string | null }>(
+          sql`select to_regclass('public.plan_tenures') as t`,
+        )
+      ).rows[0]?.t,
+    );
+    const tenureRows = hasTenuresTable
+      ? await db
+          .select({
+            plan_id: planTenures.plan_id,
+            months: planTenures.months,
+            duration_days: planTenures.duration_days,
+            price: planTenures.price,
+          })
+          .from(planTenures)
+          .where(eq(planTenures.gym_id, form.gym_id))
+          .orderBy(asc(planTenures.months))
+      : [];
+    const tenuresByPlan = new Map<
+      string,
+      { months: number; duration_days: number; price: number }[]
+    >();
+    for (const t of tenureRows) {
+      const list = tenuresByPlan.get(t.plan_id) || [];
+      list.push({
+        months: t.months,
+        duration_days: t.duration_days,
+        price: t.price,
+      });
+      tenuresByPlan.set(t.plan_id, list);
+    }
     const { gym_id: _unused, ...publicForm } = form;
     void _unused;
-    return Response.json({ gym, form: publicForm, plans: planList });
+    return Response.json({
+      gym,
+      form: publicForm,
+      plans: planList.map((p) => ({
+        ...p,
+        tenures: tenuresByPlan.get(p.id),
+      })),
+    });
   } catch (e) {
     const err = e as { code?: string; cause?: { code?: string }; message?: string };
     console.error("Join GET error", err.cause?.code || err.code || (e as Error).name, err.message);
@@ -160,8 +199,28 @@ export async function POST(
         .from(plans)
         .where(eq(plans.id, planId));
       check(plan, "Selected plan is no longer available. Please refresh.");
+      const hasTenuresTable = Boolean(
+        (
+          await tx.execute<{ t: string | null }>(
+            sql`select to_regclass('public.plan_tenures') as t`,
+          )
+        ).rows[0]?.t,
+      );
+      const [matchingTenure] = hasTenuresTable
+        ? await tx
+            .select()
+            .from(planTenures)
+            .where(
+              and(
+                eq(planTenures.plan_id, plan.id),
+                eq(planTenures.months, months),
+              ),
+            )
+        : [];
       const start_date = now;
-      const end_date = endDateForMonths(start_date, plan.duration_days, months);
+      const end_date = matchingTenure
+        ? add(start_date, matchingTenure.duration_days)
+        : endDateForMonths(start_date, plan.duration_days, months);
       await tx.insert(members).values({
         gym_id: form.gym_id,
         name,

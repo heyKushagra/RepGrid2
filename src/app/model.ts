@@ -6,7 +6,14 @@ import type {
   registrationForms,
 } from "@/db/schema";
 export type Member = typeof members.$inferSelect;
-export type Plan = typeof plans.$inferSelect;
+export type PlanTenure = {
+  months: number;
+  duration_days: number;
+  price: number;
+};
+export type Plan = typeof plans.$inferSelect & {
+  tenures?: PlanTenure[];
+};
 export type Payment = typeof payments.$inferSelect;
 export type RegistrationForm = typeof registrationForms.$inferSelect;
 export type Data = {
@@ -31,6 +38,18 @@ export const slugifyGymName = (raw: string) => {
 };
 export const monthsForDays = (durationDays: number) =>
   Math.max(1, Math.min(36, Math.round(durationDays / 30)));
+export const defaultDaysForMonths = (months: number) =>
+  months === 12 ? 365 : months * 30;
+export const planTenuresOf = (p: Plan): PlanTenure[] =>
+  p.tenures && p.tenures.length
+    ? p.tenures
+    : [
+        {
+          months: monthsForDays(p.duration_days),
+          duration_days: p.duration_days,
+          price: p.price,
+        },
+      ];
 export const endDateForMonths = (
   startDate: string,
   planDurationDays: number,

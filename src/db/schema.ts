@@ -33,6 +33,23 @@ export const plans = pgTable(
   },
   (t) => [primaryKey({ columns: [t.gym_id, t.id] })],
 );
+export const planTenures = pgTable(
+  "plan_tenures",
+  {
+    gym_id: tenant(),
+    plan_id: uuid().notNull(),
+    months: integer().notNull(),
+    duration_days: integer().notNull(),
+    price: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.gym_id, t.plan_id, t.months] }),
+    foreignKey({
+      columns: [t.gym_id, t.plan_id],
+      foreignColumns: [plans.gym_id, plans.id],
+    }),
+  ],
+);
 export const members = pgTable(
   "members",
   {

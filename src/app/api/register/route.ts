@@ -1,8 +1,8 @@
 import { db } from "@/db";
-import { gyms, members, payments, plans, registrationForms } from "@/db/schema";
+import { gyms, members, payments, plans, planTenures, registrationForms } from "@/db/schema";
 import { localUser, preview } from "@/db/preview";
 import { sample } from "@/db/sample";
-import { add, today, modes, slugifyGymName } from "@/app/model";
+import { add, today, modes, slugifyGymName, monthsForDays } from "@/app/model";
 import { and, eq, ne, sql, desc, asc, inArray } from "drizzle-orm";
 import { createClient } from "@supabase/supabase-js";
 class Invalid extends Error {}
@@ -58,6 +58,13 @@ export async function POST(req: Request) {
         .select()
         .from(plans)
         .orderBy(asc(plans.duration_days));
+      const hasTenuresTable = Boolean(
+        (
+          await tx.execute<{ t: string | null }>(
+            sql`select to_regclass('public.plan_tenures') as t`,
+          )
+        ).rows[0]?.t,
+      );
       if (user.demo || a === "load") {
         check(
           !planList.some((p) => p.sample),
@@ -87,22 +94,86 @@ export async function POST(req: Request) {
           .set({ name, phone, reminder: str("reminder") })
           .where(eq(gyms.gym_id, gym_id));
       } else if (a === "plan") {
+        let parsedTenures: {
+          months: number;
+          duration_days: number;
+          price: number;
+        }[] = [];
+        if (b.tenures) {
+          try {
+            const raw = JSON.parse(b.tenures);
+            check(Array.isArray(raw) && raw.length > 0, "Add at least one tenure option.");
+            parsedTenures = raw.map((t: Record<string, unknown>) => ({
+              months: Number(t.months),
+              duration_days: Number(t.duration_days),
+              price: Number(t.price),
+            }));
+          } catch (e) {
+            if (e instanceof Invalid) throw e;
+            check(false, "Invalid plan tenure data.");
+          }
+        } else {
+          parsedTenures = [
+            {
+              months: monthsForDays(+b.duration_days),
+              duration_days: +b.duration_days,
+              price: +b.price,
+            },
+          ];
+        }
+        const seenMonths = new Set<number>();
+        for (const t of parsedTenures) {
+          check(
+            Number.isInteger(t.months) && t.months >= 1 && t.months <= 120,
+            "Tenure months must be between 1 and 120.",
+          );
+          check(!seenMonths.has(t.months), "Duplicate tenure months in plan.");
+          seenMonths.add(t.months);
+          check(
+            Number.isFinite(t.price) &&
+              t.price >= 0 &&
+              Number.isInteger(t.duration_days) &&
+              t.duration_days > 0 &&
+              t.duration_days <= 36500,
+            "Check the price and duration for each tenure.",
+          );
+        }
+        parsedTenures.sort((x, y) => x.months - y.months);
+        if (parsedTenures.length > 1) {
+          check(
+            hasTenuresTable,
+            "Run supabase-plan-tenures.sql in Supabase SQL Editor first to save multiple tenures per plan.",
+          );
+        }
+        const base = parsedTenures[0];
         const data = {
           gym_id,
           name,
-          price: +b.price,
-          duration_days: +b.duration_days,
+          price: base.price,
+          duration_days: base.duration_days,
         };
-        check(
-          name &&
-            data.price >= 0 &&
-            Number.isInteger(data.duration_days) &&
-            data.duration_days > 0 &&
-            data.duration_days <= 36500,
-          "Check the price and duration.",
-        );
-        if (b.id) await tx.update(plans).set(data).where(eq(plans.id, b.id));
-        else await tx.insert(plans).values(data);
+        check(name, "Enter a plan name.");
+        let planId = b.id;
+        if (planId) {
+          await tx.update(plans).set(data).where(eq(plans.id, planId));
+        } else {
+          const [inserted] = await tx.insert(plans).values(data).returning();
+          planId = inserted.id;
+        }
+        if (hasTenuresTable) {
+          await tx
+            .delete(planTenures)
+            .where(and(eq(planTenures.gym_id, gym_id), eq(planTenures.plan_id, planId)));
+          await tx.insert(planTenures).values(
+            parsedTenures.map((t) => ({
+              gym_id,
+              plan_id: planId,
+              months: t.months,
+              duration_days: t.duration_days,
+              price: t.price,
+            })),
+          );
+        }
       } else if (["member", "delete", "renew", "payment"].includes(a)) {
         const [m] = b.id
           ? await tx
@@ -316,9 +387,35 @@ export async function POST(req: Request) {
             .from(registrationForms)
             .where(eq(registrationForms.gym_id, gym_id))
         : [];
+      const allPlans = await tx
+        .select()
+        .from(plans)
+        .orderBy(asc(plans.duration_days));
+      const allTenures = hasTenuresTable
+        ? await tx
+            .select()
+            .from(planTenures)
+            .orderBy(asc(planTenures.months))
+        : [];
+      const tenuresByPlan = new Map<
+        string,
+        { months: number; duration_days: number; price: number }[]
+      >();
+      for (const t of allTenures) {
+        const list = tenuresByPlan.get(t.plan_id) || [];
+        list.push({
+          months: t.months,
+          duration_days: t.duration_days,
+          price: t.price,
+        });
+        tenuresByPlan.set(t.plan_id, list);
+      }
       return {
         gym: (await tx.select().from(gyms))[0],
-        plans: await tx.select().from(plans).orderBy(asc(plans.duration_days)),
+        plans: allPlans.map((p) => ({
+          ...p,
+          tenures: tenuresByPlan.get(p.id),
+        })),
         members: await tx
           .select()
           .from(members)
