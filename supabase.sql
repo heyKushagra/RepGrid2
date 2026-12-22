@@ -2,7 +2,9 @@ begin;
 create table public.gyms (
  gym_id uuid primary key references auth.users(id) on delete cascade,
  name text not null check(trim(name) <> ''), phone text not null default '' check(phone='' or phone ~ '^[0-9]{10}$'),
- reminder text not null default 'Hi {name}, your membership at {gym} ends on {date}. Please contact us to renew. Thank you!'
+ reminder text not null default 'Hello _{name}_, your membership at *{gym}* ends on {date}. 
+ Please contact us to renew. 
+ Thank you!'
 );
 create table public.plans (
  gym_id uuid not null references public.gyms on delete cascade, id uuid not null default gen_random_uuid(), sample boolean not null default false,
