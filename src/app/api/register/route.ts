@@ -1,0 +1,243 @@
+import { db } from "@/db";
+import { gyms, members, payments, plans } from "@/db/schema";
+import { localUser, preview } from "@/db/preview";
+import { sample } from "@/db/sample";
+import { add, today, modes } from "@/app/model";
+import { and, eq, sql, desc, asc, inArray } from "drizzle-orm";
+import { createClient } from "@supabase/supabase-js";
+class Invalid extends Error {}
+function check(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new Invalid(message);
+}
+export async function POST(req: Request) {
+  const fail = (error: string, status = 400) =>
+    Response.json({ error }, { status });
+  if (
+    !req.headers.get("content-type")?.startsWith("application/json") ||
+    req.headers.get("sec-fetch-site") === "cross-site"
+  )
+    return fail("Request blocked", 403);
+  try {
+    const b: Record<string, string> = await req.json();
+    const a = b.action;
+    let user: { id: string; email?: string | null; demo?: boolean } | null;
+    if (preview) {
+      user = await localUser(a, b);
+      if (a === "logout") return Response.json({});
+    } else {
+      const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
+      if (!token) return fail("Sign in to continue.", 401);
+      const sb = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+        { auth: { persistSession: false } },
+      );
+      user = (await sb.auth.getUser(token)).data.user;
+    }
+    if (!user)
+      return fail("Check your email and password and sign in again.", 401);
+    if (b.expected && b.expected !== user.id)
+      return fail("Account changed. Reload before continuing.", 409);
+    const gym_id = user.id,
+      now = today();
+    const str = (k: string) => String(b[k] || "").trim();
+    const name = str("name"),
+      phone = str("phone");
+    const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`set local role authenticated`);
+      await tx.execute(
+        sql`select set_config('request.jwt.claims',${JSON.stringify({ sub: gym_id, role: "authenticated" })},true)`,
+      );
+      const [gym] = await tx
+        .select()
+        .from(gyms)
+        .where(eq(gyms.gym_id, gym_id))
+        .for("update");
+      check(gym, "Gym not found. Check signup settings.");
+      const planList = await tx
+        .select()
+        .from(plans)
+        .orderBy(asc(plans.duration_days));
+      if (user.demo || a === "load") {
+        check(
+          !planList.some((p) => p.sample),
+          "Sample data is already loaded.",
+        );
+        const d = sample(gym_id);
+        await tx.insert(plans).values(d.plans);
+        await tx.insert(members).values(d.members);
+        await tx.insert(payments).values(d.payments);
+      } else if (a === "clear") {
+        await tx.delete(payments).where(eq(payments.sample, true));
+        await tx.delete(members).where(eq(members.sample, true));
+        const used = (await tx.select().from(members)).map((m) => m.plan);
+        if (used.length)
+          await tx
+            .update(plans)
+            .set({ sample: false })
+            .where(inArray(plans.id, used));
+        await tx.delete(plans).where(eq(plans.sample, true));
+      } else if (a === "settings") {
+        check(
+          name && (!phone || /^\d{10}$/.test(phone)) && str("reminder"),
+          "Enter your gym name, reminder and a valid 10-digit phone if provided.",
+        );
+        await tx
+          .update(gyms)
+          .set({ name, phone, reminder: str("reminder") })
+          .where(eq(gyms.gym_id, gym_id));
+      } else if (a === "plan") {
+        const data = {
+          gym_id,
+          name,
+          price: +b.price,
+          duration_days: +b.duration_days,
+        };
+        check(
+          name &&
+            data.price >= 0 &&
+            Number.isInteger(data.duration_days) &&
+            data.duration_days > 0 &&
+            data.duration_days <= 36500,
+          "Check the price and duration.",
+        );
+        if (b.id) await tx.update(plans).set(data).where(eq(plans.id, b.id));
+        else await tx.insert(plans).values(data);
+      } else if (["member", "delete", "renew", "payment"].includes(a)) {
+        const [m] = b.id
+          ? await tx
+              .select()
+              .from(members)
+              .where(and(eq(members.id, b.id), eq(members.deleted, false)))
+          : [];
+        check(m || (!b.id && a === "member"), "Choose an existing member.");
+        const plan = planList.find((p) => p.id === b.plan);
+        if (a === "delete")
+          await tx
+            .update(members)
+            .set({
+              deleted: true,
+              email: null,
+              dob: null,
+              address: null,
+              emergency: null,
+              health: null,
+              gender: null,
+              phone: "0000000000",
+              name: "Deleted member",
+            })
+            .where(eq(members.id, m.id));
+        if (a === "member") {
+          check(
+            name && /^\d{10}$/.test(phone),
+            "Enter a name and a 10-digit phone number.",
+          );
+          check(
+            plan && b.start_date && b.end_date >= b.start_date,
+            "Select a plan and check membership dates.",
+          );
+          const data = {
+            gym_id,
+            name,
+            phone,
+            plan: plan.id,
+            start_date: b.start_date,
+            end_date: b.end_date,
+            email: str("email"),
+            dob: b.dob || null,
+            address: str("address"),
+            health: str("health"),
+            emergency: str("emergency"),
+            gender: str("gender"),
+          };
+          if (m) await tx.update(members).set(data).where(eq(members.id, m.id));
+          else {
+            const [created] = await tx
+              .insert(members)
+              .values({ ...data, joined: b.start_date })
+              .returning();
+            if (b.amount) {
+              check(
+                +b.amount > 0 && modes.includes(b.mode),
+                "Check payment amount and mode.",
+              );
+              await tx
+                .insert(payments)
+                .values({
+                  gym_id,
+                  member: created.id,
+                  amount: +b.amount,
+                  mode: b.mode,
+                  paid_on: now,
+                  note: `New membership · ${plan.name}`,
+                });
+            }
+          }
+        }
+        if (a === "renew") {
+          check(
+            plan && m.end_date === b.previous,
+            "Membership changed. Refresh and try again.",
+          );
+          const start_date = m.end_date >= now ? m.end_date : now;
+          const end_date = b.end_date || add(start_date, plan.duration_days);
+          check(
+            end_date > start_date,
+            "Choose an end date after the renewal starts.",
+          );
+          await tx
+            .update(members)
+            .set({ start_date, end_date, plan: plan.id })
+            .where(eq(members.id, m.id));
+        }
+        if (a === "renew" || a === "payment") {
+          const paid_on = a === "renew" ? now : b.paid_on;
+          check(
+            +b.amount > 0 &&
+              modes.includes(b.mode) &&
+              paid_on &&
+              paid_on <= now,
+            "Check payment amount, mode and date.",
+          );
+          await tx
+            .insert(payments)
+            .values({
+              gym_id,
+              member: m.id,
+              amount: +b.amount,
+              mode: b.mode,
+              paid_on,
+              note:
+                str("note") || (a === "renew" ? `Renewal · ${plan?.name}` : ""),
+              sample: m.sample,
+            });
+        }
+      }
+      return {
+        gym: (await tx.select().from(gyms))[0],
+        plans: await tx.select().from(plans).orderBy(asc(plans.duration_days)),
+        members: await tx
+          .select()
+          .from(members)
+          .where(eq(members.deleted, false))
+          .orderBy(asc(members.name)),
+        payments: await tx
+          .select()
+          .from(payments)
+          .orderBy(desc(payments.paid_on)),
+        email: user.email || "Demo account",
+      };
+    });
+    return Response.json(result);
+  } catch (e) {
+    if (e instanceof Invalid) return fail(e.message);
+    const code = (e as { cause?: { code: string } }).cause?.code;
+    console.error("Register error", code || (e as Error).name);
+    return fail(
+      code === "23505"
+        ? "Already registered. Try signing in."
+        : "Could not save or load records. Check your details and database connection.",
+      500,
+    );
+  }
+}

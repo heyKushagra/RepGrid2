@@ -1,0 +1,361 @@
+"use client";
+import { createClient } from "@supabase/supabase-js";
+import { useState, useEffect, useRef, FormEvent } from "react";
+import {
+  LayoutDashboard,
+  Users,
+  Wallet,
+  Layers,
+  Settings,
+  ChevronDown,
+  LogOut,
+  Plus,
+  CalendarDays,
+  Check,
+  ArrowRight,
+} from "lucide-react";
+import { type Data, today, date } from "./model";
+import { Logo } from "./graphics";
+import Views from "./views";
+import Panel from "./panel";
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
+  key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const sb = url && key ? createClient(url, key) : null;
+const tabs = ["Dashboard", "Members", "Payments", "Plans", "Settings"];
+const actions = ["Add member", "Add member", "Record payment", "Add plan", ""];
+const icons = [LayoutDashboard, Users, Wallet, Layers, Settings];
+export type Fields = Record<string, string>;
+export type Open = (title: string, id?: string) => void;
+async function request(fields: Fields) {
+  const token = (await sb?.auth.getSession())?.data.session?.access_token;
+  const res = await fetch("/api/register", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(fields),
+  });
+  const json = await res.json();
+  if (!res.ok) {
+    if (res.status === 401 && fields.action === "read") return null;
+    throw Error(json.error);
+  }
+  return json as Data;
+}
+export default function Home() {
+  const [data, setData] = useState<Data | null>(),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [signup, setSignup] = useState(false),
+    [busy, setBusy] = useState(false),
+    [tab, setTab] = useState(0),
+    [filter, setFilter] = useState(""),
+    [panel, setPanel] = useState({ title: "", id: "" }),
+    [now, setNow] = useState(today),
+    [menu, setMenu] = useState(false);
+  const initialized = useRef(false),
+    lock = useRef(false),
+    rev = useRef(0);
+  const close = () => {
+    setPanel({ title: "", id: "" });
+    setError("");
+  };
+  function navigate(t: number, f = "") {
+    setTab(t);
+    setFilter(f);
+    close();
+    setMenu(false);
+    window.scrollTo(0, 0);
+  }
+  const open: Open = (title, id = "") => {
+    setError("");
+    setPanel({ title, id });
+  };
+  useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+    async function read() {
+      const n = rev.current;
+      try {
+        const d = await request({ action: "read" });
+        if (n === rev.current && !lock.current) setData(d);
+      } catch (e) {
+        if (n === rev.current) setError((e as Error).message);
+      }
+    }
+    void read();
+  }, []);
+  useEffect(() => {
+    const tick = setInterval(() => setNow(today()), 30000);
+    const onFocus = () => {
+      setNow(today());
+      if (data && !panel.title && !lock.current && tab !== 4) {
+        const n = rev.current;
+        request({ action: "read" })
+          .then((d) => {
+            if (n === rev.current && !lock.current) {
+              if (d && d.gym.gym_id !== data.gym.gym_id) location.reload();
+              else setData(d);
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(tick);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [data, panel, tab]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 3200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  async function save(fields: Fields, message = "") {
+    if (lock.current) return;
+    lock.current = true;
+    rev.current++;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { action, email, password, name } = fields;
+      if (action === "logout") {
+        if (sb) {
+          const { error } = await sb.auth.signOut({ scope: "local" });
+          if (error) throw error;
+        } else await request(fields);
+        setData(null);
+        navigate(0);
+        setSignup(false);
+        return;
+      }
+      if (sb && ["login", "signup"].includes(action)) {
+        const result =
+          action === "login"
+            ? await sb.auth.signInWithPassword({ email, password })
+            : await sb.auth.signUp({
+                email,
+                password,
+                options: { data: { gym_name: name } },
+              });
+        if (result.error) throw result.error;
+        if (!result.data.session) {
+          setSignup(false);
+          setNotice("Check your email to confirm your account.");
+          return;
+        }
+        fields = { action: "read" };
+      }
+      const d = await request({ ...fields, expected: data?.gym.gym_id || "" });
+      setData(d);
+      close();
+      setNotice(message);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  function login(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    void save({
+      ...(Object.fromEntries(new FormData(e.currentTarget)) as Fields),
+      action: signup ? "signup" : "login",
+    });
+  }
+  if (data === undefined)
+    return (
+      <main className="auth">
+        <Logo />
+        {error ? (
+          <>
+            <p className="error">{error}</p>
+            <button className="primary" onClick={() => location.reload()}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p role="status" className="muted">
+            Opening register…
+          </p>
+        )}
+      </main>
+    );
+  if (!data)
+    return (
+      <main className="auth">
+        <Logo />
+        <form onSubmit={login} className="box stack">
+          <h1>{signup ? "Create your gym" : "Sign in"}</h1>
+          {signup && (
+            <label>
+              Gym name
+              <input name="name" required />
+            </label>
+          )}
+          <label>
+            Email
+            <input name="email" type="email" autoComplete="email" required />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete={signup ? "new-password" : "current-password"}
+              placeholder="At least 8 characters"
+            />
+          </label>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          {notice && <p>{notice}</p>}
+          <button className="primary" disabled={busy}>
+            {busy ? "Please wait…" : signup ? "Sign up" : "Sign in"}{" "}
+            <ArrowRight size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSignup(!signup);
+              setError("");
+              setNotice("");
+            }}
+          >
+            {signup ? "Have an account? Sign in" : "New gym? Create an account"}
+          </button>
+          {!sb && (
+            <button
+              type="button"
+              className="outline"
+              onClick={() => save({ action: "demo" })}
+            >
+              Open sample gym
+            </button>
+          )}
+        </form>
+      </main>
+    );
+  return (
+    <>
+      <header>
+        <div className="wrap top">
+          <button onClick={() => navigate(0)} aria-label="Repbook dashboard">
+            <Logo />
+          </button>
+          <nav>
+            {tabs.map((s, i) => {
+              const Icon = icons[i];
+              return (
+                <button
+                  key={s}
+                  className={tab === i ? "selected" : ""}
+                  onClick={() => navigate(i)}
+                >
+                  <Icon size={18} />
+                  {s}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="relative ml-auto">
+            <button
+              className="gym"
+              aria-expanded={menu}
+              onClick={() => setMenu(!menu)}
+            >
+              <span className="avatar">
+                {data.gym.name
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((x) => x[0])
+                  .join("")
+                  .toUpperCase()}
+              </span>
+              <span className="truncate">{data.gym.name}</span>
+              <ChevronDown size={15} />
+            </button>
+            {menu && (
+              <>
+                <button
+                  className="dismiss"
+                  aria-label="Close account menu"
+                  onClick={() => setMenu(false)}
+                />
+                <div className="dropdown box">
+                  <p>{data.email}</p>
+                  <button onClick={() => navigate(4)}>
+                    <Settings size={16} />
+                    Settings
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setMenu(false);
+                      save({ action: "logout" });
+                    }}
+                  >
+                    <LogOut size={16} />
+                    Sign out
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        <div className="pageTitle">
+          <div className="flex items-center titleGroup">
+            <h1>{tabs[tab]}</h1>
+            {tab === 0 && (
+              <span className="today">
+                <CalendarDays size={16} />
+                {new Date(now).toLocaleDateString("en-GB", {
+                  weekday: "short",
+                  timeZone: "UTC",
+                })}
+                , {date(now)}
+              </span>
+            )}
+          </div>
+          {actions[tab] && (
+            <button className="primary" onClick={() => open(actions[tab])}>
+              <Plus size={19} />
+              {actions[tab]}
+            </button>
+          )}
+        </div>
+        {error && !panel.title && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <Views
+          key={tab + filter}
+          {...{ data, tab, now, open, navigate, filter, save, busy }}
+        />
+      </main>
+      {panel.title && (
+        <Panel
+          key={panel.title + panel.id}
+          {...{ ...panel, data, now, open, close, save, busy, error }}
+        />
+      )}
+      {notice && (
+        <div className="toast" role="status">
+          <Check size={18} />
+          {notice}
+        </div>
+      )}
+    </>
+  );
+}
