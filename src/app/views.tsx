@@ -161,14 +161,24 @@ export default function Views({
     const total = chart[5].total,
       last = chart[4].total,
       change = last ? Math.round(((total - last) / last) * 100) : 0;
-    const due = members
-      .filter((m) => left(m) >= -7 && left(m) <= 7)
-      .sort(
-        (a, b) =>
-          (left(a) < 0 ? 8 - left(a) : left(a)) -
-          (left(b) < 0 ? 8 - left(b) : left(b)),
-      );
-    const rows = due.filter((m) => !state || stat(m) === state);
+    const due = members.filter((m) => left(m) >= -7 && left(m) <= 7);
+    const rank = (m: Member) => {
+      const n = left(m);
+      if (n >= 0 && n <= 7) return n;
+      if (n < 0 && n >= -7) return 8 - n;
+      if (n > 7) return 20 + n;
+      return 1000 - n;
+    };
+    const rows = members
+      .filter((m) =>
+        !state
+          ? !m.sample || (left(m) >= -7 && left(m) <= 7)
+          : stat(m) === state,
+      )
+      .sort((a, b) => {
+        if (a.sample !== b.sample) return a.sample ? 1 : -1;
+        return rank(a) - rank(b);
+      });
     return (
       <>
         <section className="stats box">
@@ -211,7 +221,7 @@ export default function Views({
                 Renewals <mark>{due.length}</mark>
               </h2>
               <div className="segments">
-                {["", "Expiring", "Expired"].map((t) => (
+                {["", "Expiring", "Expired", "Active"].map((t) => (
                   <button
                     className={state === t ? "current" : ""}
                     key={t}

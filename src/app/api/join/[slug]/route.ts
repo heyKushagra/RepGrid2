@@ -109,6 +109,8 @@ export async function POST(
     const phone = cleanPhone(str("phone"));
     const email = str("email");
     const dob = str("dob");
+    const gender = str("gender");
+    const address = str("address");
     const planId = str("plan");
     const months = Number(b.months);
     const notes = str("notes");
@@ -116,6 +118,14 @@ export async function POST(
 
     check(name.length >= 2 && name.length <= 120, "Enter your full name.");
     check(/^\d{10}$/.test(phone), "Enter a valid 10-digit mobile number.");
+    check(
+      ["Female", "Male", "Other"].includes(gender),
+      "Select your gender.",
+    );
+    check(
+      address.length >= 3 && address.length <= 500,
+      "Enter your full address.",
+    );
     if (form.require_email || email) {
       check(
         email.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
@@ -157,7 +167,9 @@ export async function POST(
         name,
         phone,
         email: email || null,
+        gender,
         dob: dob || null,
+        address,
         health: notes || null,
         plan: plan.id,
         start_date,

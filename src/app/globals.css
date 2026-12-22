@@ -1444,6 +1444,9 @@ dd {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
+.joinFull {
+  grid-column: 1 / -1;
+}
 .joinPhoneInput {
   display: flex;
   align-items: stretch;

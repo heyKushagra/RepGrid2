@@ -63,6 +63,8 @@ export default function JoinForm({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [dob, setDob] = useState("");
+  const [gender, setGender] = useState("");
+  const [address, setAddress] = useState("");
   const [planId, setPlanId] = useState(defaultPlan?.id || "");
   const [months, setMonths] = useState(
     defaultPlan ? monthsForDays(defaultPlan.duration_days) : 1,
@@ -97,6 +99,8 @@ export default function JoinForm({
     setPhone("");
     setEmail("");
     setDob("");
+    setGender("");
+    setAddress("");
     setNotes("");
     setError("");
     if (defaultPlan) {
@@ -119,6 +123,8 @@ export default function JoinForm({
           phone,
           email,
           dob,
+          gender,
+          address,
           plan: selectedPlan.id,
           months,
           notes,
@@ -307,6 +313,32 @@ export default function JoinForm({
                         value={dob}
                         onChange={(e) => setDob(e.target.value)}
                         required={form.require_dob}
+                      />
+                    </label>
+                    <label>
+                      Gender *
+                      <select
+                        name="gender"
+                        value={gender}
+                        onChange={(e) => setGender(e.target.value)}
+                        required
+                      >
+                        <option value="">Select gender</option>
+                        <option value="Female">Female</option>
+                        <option value="Male">Male</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </label>
+                    <label className="joinFull">
+                      Address *
+                      <textarea
+                        name="address"
+                        rows={2}
+                        maxLength={500}
+                        placeholder="House/Flat no., street, area, city"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        required
                       />
                     </label>
                   </div>

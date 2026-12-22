@@ -227,7 +227,7 @@ export default function RegistrationCard({
             </button>
           </div>
           <p className="muted">
-            Includes: Name, Mobile number, Email
+            Includes: Name, Mobile number, Gender, Address, Email
             {form.require_email ? " (required)" : " (optional)"}, DOB
             {form.require_dob ? " (required)" : " (optional)"}, Plan (
             {plans.length} saved), Months, and {form.notes_label}.
