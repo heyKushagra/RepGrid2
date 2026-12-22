@@ -1,4 +1,9 @@
-import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import {
+  Archivo,
+  IBM_Plex_Mono,
+  IBM_Plex_Sans,
+  Space_Grotesk,
+} from "next/font/google";
 import "./globals.css";
 const heading = Archivo({ subsets: ["latin"], variable: "--archivo" });
 const sans = IBM_Plex_Sans({
@@ -11,6 +16,11 @@ const mono = IBM_Plex_Mono({
   weight: ["400", "500", "600"],
   variable: "--digits",
 });
+const tagline = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--tagline",
+});
 export const metadata = {
   title: "RepGrid — Gym register",
   description: "Memberships, renewals and payments for independent gyms.",
@@ -19,7 +29,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en-IN"
-      className={`${heading.variable} ${sans.variable} ${mono.variable}`}
+      className={`${heading.variable} ${sans.variable} ${mono.variable} ${tagline.variable}`}
     >
       <body>{children}</body>
     </html>

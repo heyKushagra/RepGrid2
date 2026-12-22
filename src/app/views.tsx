@@ -635,7 +635,7 @@ export default function Views({
             <input name="name" defaultValue={gym.name} required />
           </label>
           <label>
-            Phone
+            Gym mobile number
             <input
               name="phone"
               type="tel"
@@ -643,6 +643,36 @@ export default function Views({
               title="Enter 10 digits"
               placeholder="10-digit number"
               defaultValue={gym.phone}
+            />
+          </label>
+          <div className="pair">
+            <label>
+              Gym owner name
+              <input
+                name="owner_name"
+                placeholder="Owner full name"
+                defaultValue={gym.owner_name}
+              />
+            </label>
+            <label>
+              Gym owner mobile number
+              <input
+                name="owner_phone"
+                type="tel"
+                pattern="[0-9]{10}"
+                title="Enter 10 digits"
+                placeholder="10-digit number"
+                defaultValue={gym.owner_phone}
+              />
+            </label>
+          </div>
+          <label>
+            Gym complete address
+            <textarea
+              name="address"
+              rows={2}
+              placeholder="Building, street, area, city, pincode"
+              defaultValue={gym.address}
             />
           </label>
           <label>

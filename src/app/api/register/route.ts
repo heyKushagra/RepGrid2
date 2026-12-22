@@ -48,11 +48,35 @@ export async function POST(req: Request) {
       await tx.execute(
         sql`select set_config('request.jwt.claims',${JSON.stringify({ sub: gym_id, role: "authenticated" })},true)`,
       );
-      const [gym] = await tx
-        .select()
-        .from(gyms)
-        .where(eq(gyms.gym_id, gym_id))
-        .for("update");
+      const hasGymProfileCols =
+        (
+          await tx.execute<{ c: string }>(
+            sql`select column_name as c from information_schema.columns where table_schema='public' and table_name='gyms' and column_name='owner_name'`,
+          )
+        ).rows.length > 0;
+      const [gym] = hasGymProfileCols
+        ? await tx
+            .select()
+            .from(gyms)
+            .where(eq(gyms.gym_id, gym_id))
+            .for("update")
+        : (
+            await tx
+              .select({
+                gym_id: gyms.gym_id,
+                name: gyms.name,
+                phone: gyms.phone,
+                reminder: gyms.reminder,
+              })
+              .from(gyms)
+              .where(eq(gyms.gym_id, gym_id))
+              .for("update")
+          ).map((g) => ({
+            ...g,
+            owner_name: "",
+            owner_phone: "",
+            address: "",
+          }));
       check(gym, "Gym not found. Check signup settings.");
       const planList = await tx
         .select()
@@ -85,13 +109,30 @@ export async function POST(req: Request) {
             .where(inArray(plans.id, used));
         await tx.delete(plans).where(eq(plans.sample, true));
       } else if (a === "settings") {
+        const owner_name = str("owner_name");
+        const owner_phone = str("owner_phone");
+        const address = str("address");
         check(
-          name && (!phone || /^\d{10}$/.test(phone)) && str("reminder"),
-          "Enter your gym name, reminder and a valid 10-digit phone if provided.",
+          name &&
+            (!phone || /^\d{10}$/.test(phone)) &&
+            (!owner_phone || /^\d{10}$/.test(owner_phone)) &&
+            str("reminder"),
+          "Enter your gym name, reminder and valid 10-digit phone numbers if provided.",
         );
         await tx
           .update(gyms)
-          .set({ name, phone, reminder: str("reminder") })
+          .set(
+            hasGymProfileCols
+              ? {
+                  name,
+                  phone,
+                  owner_name,
+                  owner_phone,
+                  address,
+                  reminder: str("reminder"),
+                }
+              : { name, phone, reminder: str("reminder") },
+          )
           .where(eq(gyms.gym_id, gym_id));
       } else if (a === "plan") {
         let parsedTenures: {
@@ -410,8 +451,25 @@ export async function POST(req: Request) {
         });
         tenuresByPlan.set(t.plan_id, list);
       }
+      const gymRow = hasGymProfileCols
+        ? (await tx.select().from(gyms))[0]
+        : (
+            await tx
+              .select({
+                gym_id: gyms.gym_id,
+                name: gyms.name,
+                phone: gyms.phone,
+                reminder: gyms.reminder,
+              })
+              .from(gyms)
+          ).map((g) => ({
+            ...g,
+            owner_name: "",
+            owner_phone: "",
+            address: "",
+          }))[0];
       return {
-        gym: (await tx.select().from(gyms))[0],
+        gym: gymRow,
         plans: allPlans.map((p) => ({
           ...p,
           tenures: tenuresByPlan.get(p.id),

@@ -2,6 +2,8 @@ begin;
 create table public.gyms (
  gym_id uuid primary key references auth.users(id) on delete cascade,
  name text not null check(trim(name) <> ''), phone text not null default '' check(phone='' or phone ~ '^[0-9]{10}$'),
+ owner_name text not null default '', owner_phone text not null default '' check(owner_phone='' or owner_phone ~ '^[0-9]{10}$'),
+ address text not null default '',
  reminder text not null default 'Hello _{name}_, your membership at *{gym}* ends on {date}. 
  Please contact us to renew. 
  Thank you!'
@@ -56,7 +58,14 @@ end $$;
 revoke insert,delete on public.gyms from authenticated;
 create function public.register_gym() returns trigger language plpgsql security definer set search_path='' as $$
 begin
- insert into public.gyms(gym_id,name) values(new.id,coalesce(nullif(trim(new.raw_user_meta_data->>'gym_name'),''),'My gym'));
+ insert into public.gyms(gym_id,name,phone,owner_name,owner_phone,address) values(
+  new.id,
+  coalesce(nullif(trim(new.raw_user_meta_data->>'gym_name'),''),'My gym'),
+  case when coalesce(new.raw_user_meta_data->>'phone','') ~ '^[0-9]{10}$' then new.raw_user_meta_data->>'phone' else '' end,
+  coalesce(trim(new.raw_user_meta_data->>'owner_name'),''),
+  case when coalesce(new.raw_user_meta_data->>'owner_phone','') ~ '^[0-9]{10}$' then new.raw_user_meta_data->>'owner_phone' else '' end,
+  coalesce(trim(new.raw_user_meta_data->>'address'),'')
+ );
  return new;
 end $$;
 revoke execute on function public.register_gym() from public,anon,authenticated;

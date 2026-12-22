@@ -84,7 +84,34 @@ export async function localUser(action: string, b: Record<string, string>) {
       return null;
     id = user.id;
   } else {
-    const meta = JSON.stringify({ gym_name: demo ? "Iron House Gym" : b.name });
+    const cleanNum = (raw?: string) => {
+      let d = (raw || "").replace(/\D/g, "");
+      if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+      if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+      return d;
+    };
+    const gymPhone = cleanNum(b.phone);
+    const ownerPhone = cleanNum(b.owner_phone);
+    if (
+      !demo &&
+      (!b.name?.trim() ||
+        !/^\d{10}$/.test(gymPhone) ||
+        !b.owner_name?.trim() ||
+        !/^\d{10}$/.test(ownerPhone) ||
+        !b.address?.trim())
+    )
+      return null;
+    const meta = JSON.stringify(
+      demo
+        ? { gym_name: "Iron House Gym" }
+        : {
+            gym_name: b.name.trim(),
+            phone: gymPhone,
+            owner_name: b.owner_name.trim(),
+            owner_phone: ownerPhone,
+            address: b.address.trim(),
+          },
+    );
     await db.execute(
       sql`insert into auth.users values(${id},${demo ? null : email},${demo ? null : scryptSync(b.password, id, 32).toString("hex")},${meta}::jsonb)`,
     );

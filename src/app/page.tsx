@@ -122,6 +122,12 @@ export default function Home() {
     setNotice("");
     try {
       const { action, email, password, name } = fields;
+      const cleanNum = (raw?: string) => {
+        let d = (raw || "").replace(/\D/g, "");
+        if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+        if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+        return d;
+      };
       if (action === "logout") {
         if (sb) {
           const { error } = await sb.auth.signOut({ scope: "local" });
@@ -132,6 +138,27 @@ export default function Home() {
         setSignup(false);
         return true;
       }
+      if (action === "signup") {
+        const gymPhone = cleanNum(fields.phone);
+        const ownerPhone = cleanNum(fields.owner_phone);
+        const ownerName = (fields.owner_name || "").trim();
+        const address = (fields.address || "").trim();
+        if (!name?.trim()) throw Error("Enter your gym name.");
+        if (!/^\d{10}$/.test(gymPhone))
+          throw Error("Enter a valid 10-digit gym mobile number.");
+        if (!ownerName) throw Error("Enter the gym owner name.");
+        if (!/^\d{10}$/.test(ownerPhone))
+          throw Error("Enter a valid 10-digit gym owner mobile number.");
+        if (!address) throw Error("Enter the gym complete address.");
+        fields = {
+          ...fields,
+          name: name.trim(),
+          phone: gymPhone,
+          owner_name: ownerName,
+          owner_phone: ownerPhone,
+          address,
+        };
+      }
       if (sb && ["login", "signup"].includes(action)) {
         const result =
           action === "login"
@@ -139,7 +166,15 @@ export default function Home() {
             : await sb.auth.signUp({
                 email,
                 password,
-                options: { data: { gym_name: name } },
+                options: {
+                  data: {
+                    gym_name: fields.name,
+                    phone: fields.phone,
+                    owner_name: fields.owner_name,
+                    owner_phone: fields.owner_phone,
+                    address: fields.address,
+                  },
+                },
               });
         if (result.error) throw result.error;
         if (!result.data.session) {
@@ -172,7 +207,12 @@ export default function Home() {
   if (data === undefined)
     return (
       <main className="auth">
-        <Logo />
+        <div className="authBrand">
+          <Logo />
+          <p className="authTagline">
+            Skip Paperwork, <span>Use RepGrid</span>
+          </p>
+        </div>
         {error ? (
           <>
             <p className="error">{error}</p>
@@ -189,22 +229,80 @@ export default function Home() {
     );
   if (!data)
     return (
-      <main className="auth">
-        <Logo />
+      <main className={`auth ${signup ? "authSignup" : ""}`}>
+        <div className="authBrand">
+          <Logo />
+          <p className="authTagline">
+            Skip Paperwork, <span>Use RepGrid</span>
+          </p>
+        </div>
         <form onSubmit={login} className="box stack">
           <h1>{signup ? "Create your gym" : "Sign in"}</h1>
           {signup && (
-            <label>
-              Gym name
-              <input name="name" required />
-            </label>
+            <>
+              <div className="pair">
+                <label>
+                  Gym name *
+                  <input
+                    name="name"
+                    placeholder="e.g. Iron House Gym"
+                    required
+                  />
+                </label>
+                <label>
+                  Mobile number *
+                  <input
+                    name="phone"
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    maxLength={10}
+                    title="Enter a 10-digit mobile number"
+                    placeholder="10-digit gym number"
+                    required
+                  />
+                </label>
+              </div>
+              <div className="pair">
+                <label>
+                  Gym owner name *
+                  <input
+                    name="owner_name"
+                    placeholder="Owner full name"
+                    required
+                  />
+                </label>
+                <label>
+                  Gym owner mobile number *
+                  <input
+                    name="owner_phone"
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]{10}"
+                    maxLength={10}
+                    title="Enter a 10-digit mobile number"
+                    placeholder="10-digit owner number"
+                    required
+                  />
+                </label>
+              </div>
+              <label>
+                Gym complete address *
+                <textarea
+                  name="address"
+                  rows={2}
+                  placeholder="Building, street, area, city, pincode"
+                  required
+                />
+              </label>
+            </>
           )}
           <label>
-            Email
+            Email {signup ? "*" : ""}
             <input name="email" type="email" autoComplete="email" required />
           </label>
           <label>
-            Password
+            Password {signup ? "*" : ""}
             <input
               name="password"
               type="password"

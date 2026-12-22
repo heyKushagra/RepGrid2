@@ -21,6 +21,9 @@ export const gyms = pgTable("gyms", {
   gym_id: tenant().primaryKey(),
   name: name(),
   phone: text().notNull().default(""),
+  owner_name: text().notNull().default(""),
+  owner_phone: text().notNull().default(""),
+  address: text().notNull().default(""),
   reminder: text().notNull(),
 });
 export const plans = pgTable(

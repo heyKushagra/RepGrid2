@@ -583,8 +583,37 @@ mark {
   flex-direction: column;
   align-items: center;
   gap: 28px;
-  width: min(420px, 92%);
-  margin: 10vh auto;
+  width: min(440px, 92%);
+  margin: 8vh auto;
+}
+.auth.authSignup {
+  width: min(560px, 92%);
+  margin: 5vh auto;
+}
+.authBrand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+.auth .brand-logo {
+  height: 68px;
+}
+.authTagline {
+  font-family: var(--tagline), var(--head), sans-serif;
+  font-size: clamp(19px, 2.5vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.authTagline span {
+  display: inline-block;
+  padding: 2px 9px 3px;
+  border-radius: 4px;
+  background: var(--lime);
+  color: var(--ink);
 }
 .auth form {
   width: 100%;
@@ -837,6 +866,9 @@ dd {
   }
   .brand-logo {
     height: 28px;
+  }
+  .auth .brand-logo {
+    height: 54px;
   }
   .brand svg {
     width: 34px;
