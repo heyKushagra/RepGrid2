@@ -33,7 +33,10 @@ export default function Panel({
     plan = ["Add plan", "Edit plan"].includes(title),
     remove = title === "Delete member",
     clear = title === "Clear sample data";
-  const [pid, setPid] = useState(m?.plan || plans[0]?.id || ""),
+  const planTouched = useRef(false);
+  const [pid, setPid] = useState(
+      payment ? m?.plan || "" : m?.plan || plans[0]?.id || "",
+    ),
     chosen = plans.find((x) => x.id === pid),
     chosenTenures = chosen ? planTenuresOf(chosen) : [];
   const [tenureMonths, setTenureMonths] = useState(
@@ -57,7 +60,11 @@ export default function Panel({
       !renew && m ? m.end_date : add(start, chosen?.duration_days || 0),
     ),
     [amount, setAmount] = useState(
-      renew || member ? String(chosen?.price || "") : "",
+      renew || member
+        ? String(chosen?.price || "")
+        : payment && chosen
+          ? String(chosenTenures[0]?.price ?? chosen.price ?? "")
+          : "",
     ),
     [paid, setPaid] = useState(false);
   const submit = remove
@@ -595,7 +602,28 @@ export default function Panel({
                 <>
                   <label>
                     Member
-                    <select name="id" defaultValue={id} required>
+                    <select
+                      name="id"
+                      defaultValue={id}
+                      required
+                      onChange={(e) => {
+                        if (planTouched.current) return;
+                        const selected = members.find(
+                          (x) => x.id === e.target.value,
+                        );
+                        const mp = selected
+                          ? plans.find((x) => x.id === selected.plan)
+                          : undefined;
+                        if (!mp) {
+                          setPid("");
+                          return;
+                        }
+                        const first = planTenuresOf(mp)[0];
+                        setPid(mp.id);
+                        setTenureMonths(first.months);
+                        setAmount(String(first.price));
+                      }}
+                    >
                       <option value="">Select a member</option>
                       {members.map((x) => (
                         <option value={x.id} key={x.id}>
@@ -604,6 +632,62 @@ export default function Panel({
                       ))}
                     </select>
                   </label>
+                  {plans.length > 0 && (
+                    <>
+                      <label>
+                        Plan
+                        <select
+                          name="plan"
+                          value={pid}
+                          onChange={(e) => {
+                            planTouched.current = true;
+                            const value = e.target.value;
+                            setPid(value);
+                            const selectedPlan = plans.find(
+                              (x) => x.id === value,
+                            );
+                            if (!selectedPlan) return;
+                            const first = planTenuresOf(selectedPlan)[0];
+                            setTenureMonths(first.months);
+                            setAmount(String(first.price));
+                          }}
+                        >
+                          <option value="">Select a plan (optional)</option>
+                          {plans.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.name} · {money(x.price)} · {x.duration_days}{" "}
+                              days
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {chosenTenures.length > 1 && (
+                        <label>
+                          Tenure
+                          <select
+                            name="tenure_months"
+                            value={tenureMonths}
+                            onChange={(e) => {
+                              const m = Number(e.target.value);
+                              const t =
+                                chosenTenures.find((x) => x.months === m) ||
+                                chosenTenures[0];
+                              setTenureMonths(t.months);
+                              setAmount(String(t.price));
+                            }}
+                          >
+                            {chosenTenures.map((t) => (
+                              <option key={t.months} value={t.months}>
+                                {t.months}{" "}
+                                {t.months === 1 ? "month" : "months"} ·{" "}
+                                {money(t.price)} · {t.duration_days} days
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </>
+                  )}
                   <label>
                     Paid on
                     <input

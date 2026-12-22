@@ -304,6 +304,9 @@ export async function POST(req: Request) {
         }
         if (a === "renew" || a === "payment") {
           const paid_on = a === "renew" ? now : b.paid_on;
+          if (a === "payment" && str("plan")) {
+            check(plan, "Selected plan not found.");
+          }
           check(
             +b.amount > 0 &&
               modes.includes(b.mode) &&
@@ -311,6 +314,10 @@ export async function POST(req: Request) {
               paid_on <= now,
             "Check payment amount, mode and date.",
           );
+          const tenureLabel =
+            plan && b.tenure_months && Number(b.tenure_months) > 0
+              ? ` (${Number(b.tenure_months)} ${Number(b.tenure_months) === 1 ? "month" : "months"})`
+              : "";
           await tx
             .insert(payments)
             .values({
@@ -320,7 +327,12 @@ export async function POST(req: Request) {
               mode: b.mode,
               paid_on,
               note:
-                str("note") || (a === "renew" ? `Renewal · ${plan?.name}` : ""),
+                str("note") ||
+                (a === "renew"
+                  ? `Renewal · ${plan?.name}`
+                  : plan
+                    ? `Payment · ${plan.name}${tenureLabel}`
+                    : ""),
               sample: m.sample,
             });
         }
