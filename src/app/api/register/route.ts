@@ -1,9 +1,9 @@
 import { db } from "@/db";
-import { gyms, members, payments, plans } from "@/db/schema";
+import { gyms, members, payments, plans, registrationForms } from "@/db/schema";
 import { localUser, preview } from "@/db/preview";
 import { sample } from "@/db/sample";
-import { add, today, modes } from "@/app/model";
-import { and, eq, sql, desc, asc, inArray } from "drizzle-orm";
+import { add, today, modes, slugifyGymName } from "@/app/model";
+import { and, eq, ne, sql, desc, asc, inArray } from "drizzle-orm";
 import { createClient } from "@supabase/supabase-js";
 class Invalid extends Error {}
 function check(ok: unknown, message: string): asserts ok {
@@ -213,6 +213,109 @@ export async function POST(req: Request) {
             });
         }
       }
+      const hasFormTable = Boolean(
+        (
+          await tx.execute<{ t: string | null }>(
+            sql`select to_regclass('public.registration_forms') as t`,
+          )
+        ).rows[0]?.t,
+      );
+      if (a === "form") {
+        check(
+          hasFormTable,
+          "Run supabase-registration-form.sql in Supabase SQL Editor first to enable registration forms.",
+        );
+        const requestedSlug = str("slug")
+          ? slugifyGymName(str("slug"))
+          : slugifyGymName(gym.name);
+        const autoSuffix = !str("slug");
+        let slug = requestedSlug;
+        const heading = str("heading") || "Start the membership";
+        const subheading =
+          str("subheading") ||
+          "Fill in your details below and we'll get your membership activated at the front desk.";
+        const notes_label = str("notes_label") || "Notes";
+        const notes_placeholder =
+          str("notes_placeholder") ||
+          "Fitness goals, preferred timing, or injuries (optional)";
+        const submit_label = str("submit_label") || "Start membership";
+        const success_message =
+          str("success_message") ||
+          "You're registered! Visit the front desk to complete payment and start training.";
+        const require_email = b.require_email === "true";
+        const require_dob = b.require_dob === "true";
+        const enabled = b.enabled !== "false";
+        check(
+          /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) &&
+            slug.length >= 2 &&
+            slug.length <= 80,
+          "Use letters, numbers and hyphens for the form link.",
+        );
+        const existingTaken = async (candidate: string) =>
+          (
+            await db
+              .select({ gym_id: registrationForms.gym_id })
+              .from(registrationForms)
+              .where(
+                and(
+                  eq(registrationForms.slug, candidate),
+                  ne(registrationForms.gym_id, gym_id),
+                ),
+              )
+          ).length > 0;
+        if (await existingTaken(slug)) {
+          if (!autoSuffix) {
+            check(
+              false,
+              "That form link is already used by another gym. Choose a slightly different link.",
+            );
+          }
+          let n = 2;
+          while (n < 100 && (await existingTaken(`${requestedSlug}-${n}`))) n++;
+          slug =
+            n < 100
+              ? `${requestedSlug}-${n}`
+              : `${requestedSlug}-${gym_id.slice(0, 6)}`;
+        }
+        await tx
+          .insert(registrationForms)
+          .values({
+            gym_id,
+            slug,
+            heading,
+            subheading,
+            notes_label,
+            notes_placeholder,
+            submit_label,
+            success_message,
+            require_email,
+            require_dob,
+            enabled,
+            updated_at: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: registrationForms.gym_id,
+            set: {
+              slug,
+              heading,
+              subheading,
+              notes_label,
+              notes_placeholder,
+              submit_label,
+              success_message,
+              require_email,
+              require_dob,
+              enabled,
+              updated_at: new Date(),
+            },
+          });
+      }
+      const [form] = hasFormTable
+        ? await tx
+            .select()
+            .from(registrationForms)
+            .where(eq(registrationForms.gym_id, gym_id))
+        : [];
       return {
         gym: (await tx.select().from(gyms))[0],
         plans: await tx.select().from(plans).orderBy(asc(plans.duration_days)),
@@ -226,6 +329,8 @@ export async function POST(req: Request) {
           .from(payments)
           .orderBy(desc(payments.paid_on)),
         email: user.email || "Demo account",
+        form: form || null,
+        formReady: hasFormTable,
       };
     });
     return Response.json(result);

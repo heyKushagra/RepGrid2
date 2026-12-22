@@ -6,6 +6,7 @@ import {
   date,
   boolean,
   numeric,
+  timestamp,
   primaryKey,
   foreignKey,
 } from "drizzle-orm/pg-core";
@@ -76,3 +77,27 @@ export const payments = pgTable(
     }),
   ],
 );
+export const registrationForms = pgTable("registration_forms", {
+  gym_id: tenant().primaryKey(),
+  slug: text().notNull().unique(),
+  heading: text().notNull().default("Start the membership"),
+  subheading: text()
+    .notNull()
+    .default(
+      "Fill in your details below and we'll get your membership activated at the front desk.",
+    ),
+  notes_label: text().notNull().default("Notes"),
+  notes_placeholder: text()
+    .notNull()
+    .default("Fitness goals, preferred timing, or injuries (optional)"),
+  submit_label: text().notNull().default("Start membership"),
+  success_message: text()
+    .notNull()
+    .default(
+      "You're registered! Visit the front desk to complete payment and start training.",
+    ),
+  require_email: boolean().notNull().default(false),
+  require_dob: boolean().notNull().default(false),
+  enabled: boolean().notNull().default(true),
+  updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

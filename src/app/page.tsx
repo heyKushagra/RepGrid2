@@ -113,8 +113,8 @@ export default function Home() {
     const timer = setTimeout(() => setNotice(""), 3200);
     return () => clearTimeout(timer);
   }, [notice]);
-  async function save(fields: Fields, message = "") {
-    if (lock.current) return;
+  async function save(fields: Fields, message = ""): Promise<boolean> {
+    if (lock.current) return false;
     lock.current = true;
     rev.current++;
     setBusy(true);
@@ -130,7 +130,7 @@ export default function Home() {
         setData(null);
         navigate(0);
         setSignup(false);
-        return;
+        return true;
       }
       if (sb && ["login", "signup"].includes(action)) {
         const result =
@@ -145,7 +145,7 @@ export default function Home() {
         if (!result.data.session) {
           setSignup(false);
           setNotice("Check your email to confirm your account.");
-          return;
+          return true;
         }
         fields = { action: "read" };
       }
@@ -153,8 +153,10 @@ export default function Home() {
       setData(d);
       close();
       setNotice(message);
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);

@@ -1171,3 +1171,536 @@ dd {
   min-height: 0;
   accent-color: var(--ink);
 }
+
+/* Registration form settings card */
+.regCardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.regBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font: 600 12px/1 var(--mono);
+  border: 1px solid var(--rule);
+  background: #f3f3ed;
+  white-space: nowrap;
+}
+.regBadge.live {
+  background: #eefbe9;
+  border-color: #b7e2aa;
+  color: #1d6435;
+}
+.regBadge.paused {
+  background: #fdf6e6;
+  border-color: #ebd096;
+  color: #825909;
+}
+.regEmpty {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  border: 1px dashed #c8c9c0;
+  border-radius: 4px;
+  background: #fafaf5;
+}
+.regLinkBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #f5f5ee;
+  min-width: 0;
+}
+.regLinkText {
+  font: 500 13px/1.4 var(--mono);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.regSlugInput {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #c8c9c0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--white);
+}
+.regSlugInput span {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px;
+  background: #f2f3ea;
+  border-right: 1px solid #d8d9d0;
+  font: 500 14px var(--mono);
+  color: var(--sub);
+  white-space: nowrap;
+}
+.regSlugInput input {
+  border: 0;
+  border-radius: 0;
+  font-family: var(--mono);
+}
+.regSlugInput input:focus {
+  outline-offset: -2px;
+}
+.regChecks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #fafaf5;
+}
+
+/* Public /join/[slug] registration page */
+.joinPage {
+  min-height: 100dvh;
+  background: var(--paper);
+  padding-bottom: 64px;
+}
+.joinTopStrip {
+  height: 5px;
+  background: linear-gradient(90deg, #b8f030 0%, #ccf85a 60%, #7fd41d 100%);
+}
+.joinHero {
+  background:
+    radial-gradient(
+      ellipse 70% 100% at 88% 0%,
+      rgba(204, 248, 90, 0.16),
+      transparent 60%
+    ),
+    #181a15;
+  color: #f6f6f0;
+  padding: 22px 0 88px;
+}
+.joinWrap {
+  width: min(92%, 860px);
+  margin: 0 auto;
+}
+.joinHeroTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 34px;
+}
+.joinGymMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  font: 600 13px/1 var(--head);
+  letter-spacing: -0.01em;
+}
+.joinGymMark svg {
+  color: var(--lime);
+}
+.joinBrandLogo {
+  display: block;
+  height: 26px;
+  width: auto;
+  object-fit: contain;
+  opacity: 0.92;
+}
+.joinHeroBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.joinEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: rgba(204, 248, 90, 0.14);
+  border: 1px solid rgba(204, 248, 90, 0.35);
+  color: var(--lime);
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.joinHero h1 {
+  font-size: clamp(32px, 5.4vw, 50px);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  color: #fffefa;
+}
+.joinLead {
+  max-width: 56ch;
+  font-size: 16px;
+  color: rgba(246, 246, 240, 0.78);
+}
+.joinMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: rgba(246, 246, 240, 0.85);
+}
+.joinMetaRow span,
+.joinMetaRow a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.joinMetaRow svg {
+  color: var(--lime);
+}
+.joinMetaRow a:hover {
+  color: var(--lime);
+  text-decoration: underline;
+}
+.joinContent {
+  margin-top: -52px;
+  position: relative;
+  z-index: 2;
+}
+.joinCard {
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  box-shadow: 0 18px 45px rgba(24, 26, 21, 0.08);
+  overflow: hidden;
+}
+.joinCardHeader {
+  padding: 28px 32px 22px;
+  border-bottom: 1px solid var(--faint);
+  background: linear-gradient(180deg, #fffefa 0%, #fafaf4 100%);
+}
+.joinStepTag {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 3px;
+  background: var(--lime);
+  color: var(--ink);
+  font: 700 11px/1.2 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 10px;
+}
+.joinCardHeader h2,
+.joinSuccess h2 {
+  font-size: clamp(24px, 3vw, 30px);
+  letter-spacing: -0.04em;
+}
+.joinCardSub {
+  color: var(--sub);
+  margin-top: 6px;
+  font-size: 15px;
+}
+.joinFormBody {
+  padding: 28px 32px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+.joinSection {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.joinSection legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 16px/1.2 var(--head);
+  letter-spacing: -0.02em;
+  margin-bottom: 14px;
+  width: 100%;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--faint);
+}
+.joinNum {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--lime);
+  font: 700 12px/1 var(--mono);
+}
+.joinGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.joinPhoneInput {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #c8c9c0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--white);
+}
+.joinPhoneInput span {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px;
+  background: #f2f3ea;
+  border-right: 1px solid #d8d9d0;
+  font: 600 14px var(--mono);
+  color: var(--sub);
+}
+.joinPhoneInput input {
+  border: 0;
+  border-radius: 0;
+  font-family: var(--mono);
+}
+.joinPhoneInput input:focus {
+  outline-offset: -2px;
+}
+.joinPlans {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.joinPlanCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 16px;
+  border: 1.5px solid var(--rule);
+  border-radius: 6px;
+  background: #fcfcf8;
+  text-align: left;
+  transition:
+    border-color 0.14s,
+    background-color 0.14s,
+    transform 0.12s;
+}
+.joinPlanCard:hover {
+  border-color: #9da093;
+  transform: translateY(-1px);
+}
+.joinPlanCard.active {
+  border-color: var(--ink);
+  background: #f4f9e2;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.joinPlanTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.joinPlanTop strong {
+  font: 700 15px/1.2 var(--head);
+}
+.joinRadio {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #b3b5aa;
+  background: var(--white);
+  flex-shrink: 0;
+}
+.joinPlanCard.active .joinRadio {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--lime);
+}
+.joinPlanPrice {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2px;
+}
+.joinMonthsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.joinMiniLabel {
+  font-size: 14px;
+  font-weight: 500;
+}
+.joinMonthPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.joinPill {
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 4px;
+  border: 1px solid #c8c9c0;
+  background: var(--white);
+  font: 600 13.5px/1 var(--mono);
+}
+.joinPill:hover {
+  background: #f2f3ea;
+}
+.joinPill.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--lime);
+}
+.joinMonthsInput {
+  width: 140px;
+}
+.joinEstimate {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 6px;
+  background: #181a15;
+  color: #f6f6f0;
+}
+.joinEstimate span {
+  display: block;
+  font: 500 11px/1.2 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(246, 246, 240, 0.62);
+  margin-bottom: 4px;
+}
+.joinEstimate strong {
+  font-size: 15px;
+  color: #fffefa;
+}
+.joinEstimate > div:last-child strong {
+  color: var(--lime);
+}
+.joinError {
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: #fdf1ef;
+  border: 1px solid #efc6bf;
+}
+.joinSubmitBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--faint);
+}
+.joinSubmitBtn {
+  background: var(--ink);
+  color: var(--lime);
+  border: 1px solid var(--ink);
+  border-radius: 5px;
+  padding: 14px 26px;
+  min-height: 50px;
+  font: 700 15.5px/1 var(--head);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.joinSubmitBtn:hover {
+  background: #2d3026;
+}
+.joinNoPlans {
+  padding: 48px 32px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.joinNoPlans p {
+  color: var(--sub);
+}
+.joinSuccess {
+  padding: 48px 32px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.joinSuccessIcon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.joinSummaryGrid {
+  width: 100%;
+  max-width: 560px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 10px 0;
+  padding: 18px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fafaf4;
+  text-align: left;
+}
+.joinSummaryGrid span {
+  display: block;
+  font: 500 11px/1.2 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sub);
+  margin-bottom: 3px;
+}
+.joinSummaryGrid strong {
+  font-size: 15px;
+}
+@media (max-width: 700px) {
+  .joinHero {
+    padding: 18px 0 74px;
+  }
+  .joinHeroTop {
+    margin-bottom: 24px;
+  }
+  .joinCardHeader,
+  .joinFormBody {
+    padding: 20px;
+  }
+  .joinGrid,
+  .joinEstimate,
+  .joinSummaryGrid {
+    grid-template-columns: 1fr;
+  }
+  .joinMonthsInput {
+    width: 100%;
+  }
+  .joinSubmitBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .joinSubmitBtn {
+    width: 100%;
+  }
+  .joinPlans {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 440px) {
+  .joinPlans {
+    grid-template-columns: 1fr;
+  }
+}

@@ -23,12 +23,13 @@ import {
 } from "./model";
 import type { Fields, Open } from "./page";
 import { Art, Chart, WhatsApp } from "./graphics";
+import RegistrationCard from "./registration-card";
 export type Props = {
   data: Data;
   open: Open;
   now: string;
   busy: boolean;
-  save: (b: Fields, msg: string) => Promise<void>;
+  save: (b: Fields, msg: string) => Promise<boolean>;
 };
 const states = ["Active", "Expiring", "Expired"];
 const initials = (s: string) =>
@@ -580,52 +581,55 @@ export default function Views({
   const loaded = plans.some((p) => p.sample);
   return (
     <div className="settings">
-      <form
-        className="box stack pad"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(
-            {
-              ...(Object.fromEntries(new FormData(e.currentTarget)) as Fields),
-              action: "settings",
-            },
-            "Settings saved",
-          );
-        }}
-      >
-        <h2>Gym details</h2>
-        <label>
-          Gym name
-          <input name="name" defaultValue={gym.name} required />
-        </label>
-        <label>
-          Phone
-          <input
-            name="phone"
-            type="tel"
-            pattern="[0-9]{10}"
-            title="Enter 10 digits"
-            placeholder="10-digit number"
-            defaultValue={gym.phone}
-          />
-        </label>
-        <label>
-          WhatsApp reminder
-          <textarea
-            name="reminder"
-            defaultValue={gym.reminder}
-            rows={4}
-            required
-          />
-        </label>
-        <p className="muted">
-          Use {"{name}"} for the member, {"{gym}"} for your gym and {"{date}"}{" "}
-          for the expiry date.
-        </p>
-        <button className="primary self-start" disabled={busy}>
-          {busy ? "Saving…" : "Save changes"}
-        </button>
-      </form>
+      <div className="stack">
+        <form
+          className="box stack pad"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save(
+              {
+                ...(Object.fromEntries(new FormData(e.currentTarget)) as Fields),
+                action: "settings",
+              },
+              "Settings saved",
+            );
+          }}
+        >
+          <h2>Gym details</h2>
+          <label>
+            Gym name
+            <input name="name" defaultValue={gym.name} required />
+          </label>
+          <label>
+            Phone
+            <input
+              name="phone"
+              type="tel"
+              pattern="[0-9]{10}"
+              title="Enter 10 digits"
+              placeholder="10-digit number"
+              defaultValue={gym.phone}
+            />
+          </label>
+          <label>
+            WhatsApp reminder
+            <textarea
+              name="reminder"
+              defaultValue={gym.reminder}
+              rows={4}
+              required
+            />
+          </label>
+          <p className="muted">
+            Use {"{name}"} for the member, {"{gym}"} for your gym and {"{date}"}{" "}
+            for the expiry date.
+          </p>
+          <button className="primary self-start" disabled={busy}>
+            {busy ? "Saving…" : "Save changes"}
+          </button>
+        </form>
+        <RegistrationCard data={data} busy={busy} save={save} />
+      </div>
       <div className="stack">
         <section className="box stack pad">
           <h2>Sample data</h2>
