@@ -141,6 +141,12 @@ header {
   gap: 9px;
   letter-spacing: -0.065em;
 }
+.brand-logo {
+  display: block;
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+}
 nav {
   display: flex;
   height: 100%;
@@ -828,6 +834,9 @@ dd {
   .brand {
     font-size: 23px;
     gap: 6px;
+  }
+  .brand-logo {
+    height: 28px;
   }
   .brand svg {
     width: 34px;

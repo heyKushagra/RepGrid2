@@ -36,7 +36,7 @@ export async function localUser(action: string, b: Record<string, string>) {
   if (!preview) throw Error("Preview unavailable");
   await (ready ??= init());
   const jar = await cookies(),
-    key = "repbook-preview",
+    key = "repgrid-preview",
     token = jar.get(key)?.value;
   const embedded = (await headers()).get("x-forwarded-proto") === "https";
   const opts = {

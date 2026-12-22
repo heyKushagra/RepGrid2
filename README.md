@@ -1,4 +1,4 @@
-# Repbook — getting started
+# RepGrid — getting started
 
 **Hosting:** Vercel Hobby is only for personal, non-commercial use. Don't use it to operate the gym business or for sales. For commercial use choose a hosting plan that permits it. See https://vercel.com/legal/terms. Supabase and other providers have usage limits, so check their current terms before launch.
 

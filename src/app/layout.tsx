@@ -12,7 +12,7 @@ const mono = IBM_Plex_Mono({
   variable: "--digits",
 });
 export const metadata = {
-  title: "Repbook — Gym register",
+  title: "RepGrid — Gym register",
   description: "Memberships, renewals and payments for independent gyms.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {

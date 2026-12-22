@@ -248,7 +248,7 @@ export default function Home() {
     <>
       <header>
         <div className="wrap top">
-          <button onClick={() => navigate(0)} aria-label="Repbook dashboard">
+          <button onClick={() => navigate(0)} aria-label="RepGrid dashboard">
             <Logo />
           </button>
           <nav>

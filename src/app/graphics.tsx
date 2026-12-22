@@ -8,31 +8,16 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { money } from "./model";
-export function Logo() {
+export function Logo({ surface = "light" }: { surface?: "light" | "dark" }) {
   return (
     <span className="brand">
-      <svg
-        width="42"
-        height="34"
-        viewBox="0 0 42 34"
-        fill="currentColor"
-        aria-hidden
-      >
-        <g transform="translate(8) skewX(-16)">
-          <rect x="-3" y="13" width="41" height="8" rx="1" />
-          {[1, 8, 21, 28].map((x, i) => (
-            <rect
-              key={i}
-              x={x}
-              y={i === 0 || i === 3 ? 7 : 2}
-              width="6"
-              height={i === 0 || i === 3 ? 20 : 30}
-              rx="1"
-            />
-          ))}
-        </g>
-      </svg>
-      Repbook
+      <img
+        src={
+          surface === "dark" ? "/repgrid-logo.png" : "/repgrid-logo-dark.png"
+        }
+        alt="RepGrid"
+        className="brand-logo"
+      />
     </span>
   );
 }
