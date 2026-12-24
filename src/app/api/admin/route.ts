@@ -365,6 +365,9 @@ export async function POST(req: Request) {
   try {
     const b: Record<string, string> = await req.json();
     const action = b.action || "overview";
+    if (action === "check") {
+      return Response.json({ admin: true, admin_email: userEmail });
+    }
     const now = today();
     const str = (k: string) => String(b[k] || "").trim();
     const caps = await getDbCapabilities();

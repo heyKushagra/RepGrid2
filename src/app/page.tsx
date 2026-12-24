@@ -43,6 +43,22 @@ async function request(fields: Fields) {
   }
   return json as Data;
 }
+async function checkAdmin(token?: string) {
+  if (!token) return false;
+  try {
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ action: "check" }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
 export default function Home() {
   const [data, setData] = useState<Data | null>(),
     [error, setError] = useState(""),
@@ -81,7 +97,15 @@ export default function Home() {
         const d = await request({ action: "read" });
         if (n === rev.current && !lock.current) setData(d);
       } catch (e) {
-        if (n === rev.current) setError((e as Error).message);
+        const msg = (e as Error).message;
+        if (sb && msg.includes("Gym not found")) {
+          const token = (await sb.auth.getSession()).data.session?.access_token;
+          if (await checkAdmin(token)) {
+            location.replace("/admin");
+            return;
+          }
+        }
+        if (n === rev.current) setError(msg);
       }
     }
     void read();
@@ -180,6 +204,10 @@ export default function Home() {
         if (!result.data.session) {
           setSignup(false);
           setNotice("Check your email to confirm your account.");
+          return true;
+        }
+        if (action === "login" && (await checkAdmin(result.data.session.access_token))) {
+          location.replace("/admin");
           return true;
         }
         fields = { action: "read" };

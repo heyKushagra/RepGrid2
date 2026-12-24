@@ -107,13 +107,13 @@ type GymDetail = {
 
 type ModalState = {
   kind:
-    | ""
-    | "member"
-    | "renew"
-    | "payment"
-    | "delete_member"
-    | "plan"
-    | "delete_gym";
+  | ""
+  | "member"
+  | "renew"
+  | "payment"
+  | "delete_member"
+  | "plan"
+  | "delete_gym";
   id: string;
 };
 
@@ -344,7 +344,7 @@ export default function AdminPage() {
         <form onSubmit={handleLogin} className="box stack">
           <h1>Admin sign in</h1>
           <p className="muted">
-            Sign in with an account listed in <code>ADMIN_EMAILS</code>.
+            Sign in with an <code>ADMIN ACCOUNT</code>.
           </p>
           <label>
             Email
@@ -1286,10 +1286,10 @@ function AdminDrawer({
   >(() =>
     p
       ? planTenuresOf(p).map((t) => ({
-          months: t.months,
-          duration_days: t.duration_days,
-          price: String(t.price),
-        }))
+        months: t.months,
+        duration_days: t.duration_days,
+        price: String(t.price),
+      }))
       : [{ months: 1, duration_days: 30, price: "" }],
   );
   const [start, setStart] = useState(
@@ -1475,11 +1475,11 @@ function AdminDrawer({
                               prev.map((row, j) =>
                                 j === idx
                                   ? {
-                                      ...row,
-                                      months,
-                                      duration_days:
-                                        defaultDaysForMonths(months),
-                                    }
+                                    ...row,
+                                    months,
+                                    duration_days:
+                                      defaultDaysForMonths(months),
+                                  }
                                   : row,
                               ),
                             );
